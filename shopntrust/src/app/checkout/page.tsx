@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 // ============================================================
 // ShopNTrust — Express Checkout (/checkout)
 // ============================================================
@@ -50,6 +51,20 @@ export default function CheckoutPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [simulateFailure, setSimulateFailure] = useState(false);
   const checkoutEventSent = useRef(false);
+
+  // Editable customer shipping details
+  const [customerName, setCustomerName] = useState(customerProfile?.name || 'Nathan Drake');
+  const [customerEmail, setCustomerEmail] = useState(customerProfile?.email || 'customer@shopntrust.dev');
+  const [customerPhone, setCustomerPhone] = useState('+91 98765 43210');
+  const [customerAddress, setCustomerAddress] = useState('Plot 42, Tech Park Avenue');
+  const [customerCity, setCustomerCity] = useState('Bengaluru');
+  const [customerState, setCustomerState] = useState('Karnataka');
+  const [customerPincode, setCustomerPincode] = useState('560001');
+
+  useEffect(() => {
+    if (customerProfile?.name) setCustomerName(customerProfile.name);
+    if (customerProfile?.email) setCustomerEmail(customerProfile.email);
+  }, [customerProfile]);
 
   // Browser Back / bfcache synchronization: Check if active order was already confirmed paid
   useEffect(() => {
@@ -160,15 +175,44 @@ export default function CheckoutPage() {
 
   const handlePay = async () => {
     if (isProcessing) return; // Prevent double click
-    setIsProcessing(true);
     setErrorMessage(null);
 
-    const customerName =
-      isCustomer && customerProfile?.name ? customerProfile.name : 'Nathan Drake';
-    const customerEmail =
-      isCustomer && customerProfile?.email ? customerProfile.email : 'customer@shopntrust.dev';
+    // Form validation
+    if (!customerName.trim()) {
+      setErrorMessage('Please enter your full name.');
+      return;
+    }
+    if (!customerEmail.trim() || !customerEmail.includes('@')) {
+      setErrorMessage('Please enter a valid email address.');
+      return;
+    }
+    if (!customerPhone.trim()) {
+      setErrorMessage('Please enter your contact phone number.');
+      return;
+    }
+    if (!customerAddress.trim()) {
+      setErrorMessage('Please enter your street address.');
+      return;
+    }
+    if (!customerCity.trim() || !customerPincode.trim()) {
+      setErrorMessage('Please enter your city and postal pincode.');
+      return;
+    }
+
+    setIsProcessing(true);
 
     try {
+      const shippingInfo = {
+        name: customerName.trim(),
+        email: customerEmail.trim(),
+        phone: customerPhone.trim(),
+        address: customerAddress.trim(),
+        city: customerCity.trim(),
+        state: customerState.trim(),
+        pincode: customerPincode.trim(),
+        country: 'India',
+      };
+
       if (simulateFailure) {
         // Evaluator test mode (Test 10): records a failed order and redirects to /payment/failed
         // Note: The shopping bag is preserved!
@@ -179,16 +223,7 @@ export default function CheckoutPage() {
             items: state.items,
             total: summary.subtotal,
             currency: summary.currency || 'INR',
-            customerInfo: {
-              name: customerName,
-              email: customerEmail,
-              phone: '+91 98765 43210',
-              address: 'Plot 42, Tech Park Avenue',
-              city: 'Bengaluru',
-              state: 'Karnataka',
-              pincode: '560001',
-              country: 'India',
-            },
+            customerInfo: shippingInfo,
             paymentStatus: 'failed',
             paymentMethod: 'razorpay',
             aiSessionId: activeSessionId || undefined,
@@ -204,16 +239,7 @@ export default function CheckoutPage() {
         items: state.items,
         total: summary.subtotal,
         currency: summary.currency || 'INR',
-        customerInfo: {
-          name: customerName,
-          email: customerEmail,
-          phone: '+91 98765 43210',
-          address: 'Plot 42, Tech Park Avenue',
-          city: 'Bengaluru',
-          state: 'Karnataka',
-          pincode: '560001',
-          country: 'India',
-        },
+        customerInfo: shippingInfo,
         aiSessionId: activeSessionId || undefined,
         userId: isCustomer && user.role === 'customer' ? user.profile.id : undefined,
       };
@@ -361,30 +387,80 @@ export default function CheckoutPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Customer Name</label>
+                  <label className="font-semibold text-slate-700 block mb-1">Customer Name *</label>
                   <input
                     type="text"
-                    disabled
-                    value={isCustomer && customerProfile?.name ? customerProfile.name : 'Nathan Drake'}
-                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 text-slate-800 font-medium"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-white px-3 text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Email Address</label>
+                  <label className="font-semibold text-slate-700 block mb-1">Email Address *</label>
                   <input
                     type="email"
-                    disabled
-                    value={isCustomer && customerProfile?.email ? customerProfile.email : 'customer@shopntrust.dev'}
-                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 text-slate-800 font-medium"
+                    required
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="Enter your email address"
+                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-white px-3 text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Phone Number *</label>
+                  <input
+                    type="tel"
+                    required
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-white px-3 text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">City *</label>
+                  <input
+                    type="text"
+                    required
+                    value={customerCity}
+                    onChange={(e) => setCustomerCity(e.target.value)}
+                    placeholder="e.g. Bengaluru"
+                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-white px-3 text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="font-semibold text-slate-700 block mb-1">Delivery Address</label>
+                  <label className="font-semibold text-slate-700 block mb-1">Delivery Address *</label>
                   <input
                     type="text"
-                    disabled
-                    value="Plot 42, Tech Park Avenue, Bengaluru, Karnataka - 560001"
-                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 text-slate-800 font-medium"
+                    required
+                    value={customerAddress}
+                    onChange={(e) => setCustomerAddress(e.target.value)}
+                    placeholder="Street name, house/flat number, landmark"
+                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-white px-3 text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">State *</label>
+                  <input
+                    type="text"
+                    required
+                    value={customerState}
+                    onChange={(e) => setCustomerState(e.target.value)}
+                    placeholder="e.g. Karnataka"
+                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-white px-3 text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Pincode *</label>
+                  <input
+                    type="text"
+                    required
+                    value={customerPincode}
+                    onChange={(e) => setCustomerPincode(e.target.value)}
+                    placeholder="e.g. 560001"
+                    className="w-full h-9 rounded-xl border border-slate-200/80 bg-white px-3 text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                   />
                 </div>
               </div>

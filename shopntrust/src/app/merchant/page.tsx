@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 // ============================================================
 // ShopNTrust — Merchant AI Revenue Analytics Console (/merchant)
 // ============================================================
@@ -9,9 +10,8 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import {
   Sparkles,
   TrendingUp,
@@ -20,19 +20,12 @@ import {
   ArrowUpRight,
   RefreshCw,
   Layers,
-  ArrowRight,
-  ShieldCheck,
   Store,
   Lock,
   Calendar,
-  AlertCircle,
-  Clock,
   CheckCircle2,
   XCircle,
-  HelpCircle,
-  ChevronDown,
   Info,
-  Filter,
 } from 'lucide-react';
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
@@ -42,7 +35,6 @@ import { CampaignOrchestrator, ActiveCampaigns } from '@/components/campaigns';
 import type {
   MerchantAnalytics,
   AnalyticsDateRange,
-  RecentOrderRow,
   TimelineMetric,
 } from '@/types';
 
@@ -52,7 +44,6 @@ export default function MerchantDashboardPage() {
 
   const [dateRange, setDateRange] = useState<AnalyticsDateRange>('all');
   const [analytics, setAnalytics] = useState<MerchantAnalytics | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<TimelineMetric | null>(null);
   const [activeCampaignRefreshSignal, setActiveCampaignRefreshSignal] = useState(0);
@@ -65,8 +56,10 @@ export default function MerchantDashboardPage() {
   }, [isCustomer, router]);
 
   // Fetch Authoritative Analytics Data
-  const fetchAnalytics = useCallback(async (range: AnalyticsDateRange) => {
-    setIsRefreshing(true);
+  const fetchAnalytics = useCallback(async (range: AnalyticsDateRange, showRefreshing = false) => {
+    if (showRefreshing) {
+      setIsRefreshing(true);
+    }
     try {
       const res = await fetch(`/api/merchant/analytics?range=${range}`, {
         cache: 'no-store',
@@ -78,14 +71,13 @@ export default function MerchantDashboardPage() {
     } catch (err) {
       console.error('Failed to fetch merchant analytics:', err);
     } finally {
-      setIsLoading(false);
       setIsRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
     if (!isCustomer && !isGuest) {
-      fetchAnalytics(dateRange);
+      void fetchAnalytics(dateRange, false);
     }
   }, [dateRange, isCustomer, isGuest, fetchAnalytics]);
 
@@ -417,7 +409,7 @@ export default function MerchantDashboardPage() {
 
                   {/* SVG Chart Bars */}
                   <div className="relative h-full flex items-end justify-between gap-2 px-2 pb-2">
-                    {timeline.map((item, idx) => {
+                    {timeline.map((item) => {
                       const totalHeight = Math.max(8, (item.totalRevenue / maxRevenue) * 100);
                       const aiHeight = Math.max(0, (item.aiRevenue / maxRevenue) * 100);
 

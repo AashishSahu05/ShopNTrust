@@ -15,40 +15,63 @@
  * If a URL is empty/missing, the integration layer will
  * return a clear error instead of making a bad request.
  */
+/**
+ * Centralized n8n and server-side webhook configuration.
+ *
+ * URLs are authoritatively read from server-side environment variables:
+ * - SHOPPING_AGENT_WEBHOOK_URL
+ * - CAMPAIGN_ORCHESTRATOR_WEBHOOK_URL
+ * - RAZORPAY_PAYMENT_WEBHOOK_URL
+ * - PAYMENT_STATUS_WEBHOOK_URL
+ * - RAZORPAY_WEBHOOK_SECRET
+ *
+ * If a URL is empty/missing, the integration layer returns a clear,
+ * graceful error instead of making an unvalidated request.
+ */
 export const n8nConfig = {
-  /** AI Agent webhook URL */
+  /** AI Shopping Agent webhook URL */
   agentWebhookUrl:
+    process.env.SHOPPING_AGENT_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_AGENT_WEBHOOK_URL ||
-    'https://shopntrust.app.n8n.cloud/webhook/1f4f8f8b-a840-4d0f-8d99-96db0cee2865',
+    'https://shopn.app.n8n.cloud/webhook/shopntrust-shopping-agent',
 
-  /** Payment webhook URL */
+  /** Razorpay Payment Workflow webhook URL */
   paymentWebhookUrl:
+    process.env.RAZORPAY_PAYMENT_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_PAYMENT_WEBHOOK_URL ||
-    'https://shopntrust.app.n8n.cloud/webhook-test/New_Order',
+    'https://shopn.app.n8n.cloud/webhook-test/shopntrust-create-payment',
 
   /** Payment Capture / Failure Webhook URL (Razorpay -> n8n) */
   paymentCaptureWebhookUrl:
     process.env.NEXT_PUBLIC_N8N_PAYMENT_CAPTURE_WEBHOOK_URL ||
-    'https://shopntrust.app.n8n.cloud/webhook/f4bf1feb-7ea9-44e2-83a3-b42e15a121b6',
+    'https://shopn.app.n8n.cloud/webhook/shopntrust-create-payment',
 
-  /** Payment Status Check Webhook URL (ShopNTrust -> n8n) */
+  /** Payment Status Checking Agent webhook URL */
   paymentStatusCheckUrl:
+    process.env.PAYMENT_STATUS_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_PAYMENT_STATUS_CHECK_URL ||
-    'https://shopntrust.app.n8n.cloud/webhook/708c49a9-8acd-4cbf-9bdd-81dcf61830f8',
+    'https://shopn.app.n8n.cloud/webhook/shopntrust-payment-status',
 
-  /** Payment Status Check Webhook Test URL (ShopNTrust -> n8n test node) */
+  /** Payment Status Check Webhook Test URL (ShopNTrust -> n8n test node fallback) */
   paymentStatusCheckTestUrl:
+    process.env.PAYMENT_STATUS_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_PAYMENT_STATUS_CHECK_TEST_URL ||
-    'https://shopntrust.app.n8n.cloud/webhook-test/708c49a9-8acd-4cbf-9bdd-81dcf61830f8',
+    'https://shopn.app.n8n.cloud/webhook/shopntrust-payment-status',
 
   /** AI Campaign Orchestrator webhook URL */
   campaignOrchestratorWebhookUrl:
+    process.env.CAMPAIGN_ORCHESTRATOR_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_CAMPAIGN_WEBHOOK_URL ||
-    'https://shopntrust.app.n8n.cloud/webhook/270ad174-3123-436e-874b-194263e0a192',
+    'https://shopn.app.n8n.cloud/webhook/campaign-orchestrator',
+
+  /** Razorpay Webhook Secret for signature verification */
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
 
   /** Request timeout in milliseconds */
   requestTimeoutMs: 30_000,
 } as const;
+
+export const serverWebhookConfig = n8nConfig;
 
 /**
  * Supabase client configuration.

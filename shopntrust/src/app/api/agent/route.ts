@@ -113,12 +113,20 @@ function sanitizeCustomerFacingMessage(
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { message, sessionId, context } = body;
+    const { message, sessionId, context, cart, cartProductIds } = body;
     const trimmed = (message || '').trim();
 
     if (!trimmed) {
       return NextResponse.json({ error: 'Message is required' }, { status: 400 });
     }
+
+    const cartList = Array.isArray(cart)
+      ? cart
+      : Array.isArray(cartProductIds)
+      ? cartProductIds
+      : Array.isArray(context?.session?.cartProductIds)
+      ? context.session.cartProductIds
+      : [];
 
     // Phase 16: Priority 2 - Direct Product ID Extraction from User Query
     const queryIdMatches = trimmed.match(/P1\d{2}/gi) || [];
@@ -140,11 +148,11 @@ export async function POST(req: NextRequest) {
 
     // Attempt Server-Side fetch to real n8n Webhook directly
     let n8nRawText = '';
-    let n8nStructuredRecommendations: StructuredRecommendation[] = [];
+    const n8nStructuredRecommendations: StructuredRecommendation[] = [];
     let n8nComparison: AIComparisonData | undefined = undefined;
-    let n8nUpsell: UpsellRecommendation[] = [];
-    let n8nCrossSell: CrossSellRecommendation[] = [];
-    let n8nActions: AIAction[] = [];
+    const n8nUpsell: UpsellRecommendation[] = [];
+    const n8nCrossSell: CrossSellRecommendation[] = [];
+    const n8nActions: AIAction[] = [];
     const extractedIds = new Set<string>();
 
     if (n8nConfig.agentWebhookUrl) {
@@ -158,9 +166,10 @@ export async function POST(req: NextRequest) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
+            sessionId: sessionId || 'session_123',
             message: trimmed,
+            cart: cartList,
             chatInput: trimmed,
-            sessionId: sessionId || 'ai-shop-session',
             context: {
               ...context,
               catalogScope: '66 canonical products (P101–P166)',

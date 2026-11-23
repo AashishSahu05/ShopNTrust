@@ -5,7 +5,6 @@
 // funnel tracking, and upsell/cross-sell commerce impact.
 // ============================================================
 
-import type { AddedVia } from './cart';
 import type { PaymentStatus } from './order';
 
 /** Supported commerce event types for AI journey tracking */

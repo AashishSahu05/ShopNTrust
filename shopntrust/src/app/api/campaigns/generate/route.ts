@@ -33,9 +33,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const { goal } = body as { goal?: string };
+    const { goal, message, merchantId } = body as {
+      goal?: string;
+      message?: string;
+      merchantId?: string;
+    };
 
-    if (!goal || typeof goal !== 'string' || !goal.trim()) {
+    const campaignGoal = (goal || message || '').trim();
+
+    if (!campaignGoal) {
       return NextResponse.json(
         { success: false, error: 'Please provide a business goal for the campaign.' },
         { status: 400 }
@@ -43,7 +49,7 @@ export async function POST(request: Request) {
     }
 
     // Generate proposal from n8n webhook and resolve against canonical catalog
-    const proposal = await generateCampaignProposal(goal);
+    const proposal = await generateCampaignProposal(campaignGoal, merchantId);
 
     return NextResponse.json({
       success: true,

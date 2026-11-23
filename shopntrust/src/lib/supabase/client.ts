@@ -8,7 +8,6 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { supabaseConfig } from '@/lib/config';
 
 declare global {
-  // eslint-disable-next-line no-var
   var __supabaseBrowserClient: SupabaseClient | undefined;
 }
 

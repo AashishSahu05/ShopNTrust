@@ -43,7 +43,6 @@ import {
   HELP_CATEGORIES,
   HELP_ARTICLES,
   type HelpCategory,
-  type HelpArticle,
 } from '@/lib/help-data';
 
 // Category Icon Resolver

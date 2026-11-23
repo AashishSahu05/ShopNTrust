@@ -22,7 +22,6 @@ import type {
   CartItem,
   CustomerInfo,
   PaymentWorkflowResponse,
-  PaymentWebhookRequest,
 } from '@/types';
 
 /**
@@ -91,7 +90,6 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const {
       items,
-      total,
       currency = 'INR',
       customerInfo,
       aiSessionId,
@@ -100,7 +98,7 @@ export async function POST(req: NextRequest) {
       simulateMalformed,
     } = body as {
       items: CartItem[];
-      total: number;
+      total?: number;
       currency?: string;
       customerInfo: CustomerInfo;
       aiSessionId?: string;
@@ -124,7 +122,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Validate items against canonical catalog
+    // Validate items against canonical catalog and calculate authoritative total server-side
+    let serverCalculatedTotal = 0;
     for (const item of items) {
       const canonical = getProductById(item.product.product_id);
       if (!canonical) {
@@ -136,6 +135,8 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      const unitPrice = item.selectedVariant?.price ?? canonical.price;
+      serverCalculatedTotal += unitPrice * Math.max(1, item.quantity || 1);
     }
 
     // 2. Generate clean authoritative order identifier
@@ -145,11 +146,11 @@ export async function POST(req: NextRequest) {
       '-' +
       Math.random().toString(36).substring(2, 6).toUpperCase();
 
-    // 3. Create initial pending order record with AI attribution tags
+    // 3. Create initial pending order record with AI attribution tags (server-calculated total)
     const pendingOrder = await createOrder({
       orderId,
       items,
-      total,
+      total: serverCalculatedTotal,
       currency,
       customerInfo,
       status: 'checkout',
@@ -176,7 +177,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 4. Construct payload for n8n Payment Workflow webhook with product details in notes
+    // 4. Construct payload for n8n Payment Workflow webhook
+    // Includes standard order_id reference as required by n8n workflow contract
     const productNames = items.map((i) => i.product.name).join(', ').slice(0, 250);
     const productIds = items.map((i) => i.product.product_id).join(', ').slice(0, 250);
     const totalQuantity = items.reduce((sum, i) => sum + i.quantity, 0);
@@ -186,21 +188,27 @@ export async function POST(req: NextRequest) {
       : '+919876543210';
 
     const cleanWebhookPayload = {
-      amount: total,
+      order_id: orderId,
+      orderId,
+      amount: serverCalculatedTotal,
       currency: currency || 'INR',
       customer: {
         name: customerInfo.name,
         email: customerInfo.email,
         contact: cleanContact,
       },
+      customer_name: customerInfo.name,
+      customer_email: customerInfo.email,
+      customer_phone: cleanContact,
       items: items.map((i) => ({
         product_id: i.product.product_id,
         name: i.product.name,
         quantity: i.quantity,
-        price: i.product.price,
+        price: i.selectedVariant?.price ?? i.product.price,
       })),
       notes: {
         'Order ID ': orderId,
+        'order_id': orderId,
         'Product Name': productNames,
         'Product ID': productIds,
         'Quantity': String(totalQuantity),
@@ -210,9 +218,12 @@ export async function POST(req: NextRequest) {
       },
     };
 
-    // 5. Execute call to authoritative n8n Payment webhook (try active production endpoint first, fallback to test endpoint)
-    const prodUrl = 'https://shopntrust.app.n8n.cloud/webhook/New_Order';
-    const testUrl = 'https://shopntrust.app.n8n.cloud/webhook-test/New_Order';
+    // 5. Execute call to authoritative n8n Payment webhook from environment configuration
+    const primaryUrl = n8nConfig.paymentWebhookUrl;
+    // Derive alternate (production <-> test) to maximize resilience
+    const alternateUrl = primaryUrl.includes('/webhook-test/')
+      ? primaryUrl.replace('/webhook-test/', '/webhook/')
+      : primaryUrl.replace('/webhook/', '/webhook-test/');
 
     let parsed: PaymentWorkflowResponse = {
       success: false,
@@ -220,6 +231,7 @@ export async function POST(req: NextRequest) {
     };
 
     const callWebhook = async (url: string) => {
+      if (!url) return null;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 12000); // 12s timeout
       try {
@@ -241,16 +253,17 @@ export async function POST(req: NextRequest) {
       }
     };
 
-    // Try authoritative production webhook first for instant response
-    const prodResult = await callWebhook(prodUrl);
-    if (prodResult && prodResult.success && isValidPaymentUrl(prodResult.payment_link)) {
-      parsed = prodResult;
-    } else {
-      // If production is not ready, try test webhook if developer is running test canvas
-      const testResult = await callWebhook(testUrl);
-      if (testResult && testResult.success && isValidPaymentUrl(testResult.payment_link)) {
-        parsed = testResult;
+    // Try configured primary webhook endpoint first
+    let result = await callWebhook(primaryUrl);
+    if (!result || !result.success || !isValidPaymentUrl(result.payment_link)) {
+      // If primary is test/unregistered, try alternate
+      if (alternateUrl && alternateUrl !== primaryUrl) {
+        result = await callWebhook(alternateUrl);
       }
+    }
+
+    if (result && result.success && isValidPaymentUrl(result.payment_link)) {
+      parsed = result;
     }
 
     // 6. Return typed response to frontend and schedule 1-minute automated status check

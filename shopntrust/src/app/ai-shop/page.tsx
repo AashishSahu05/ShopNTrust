@@ -41,11 +41,7 @@ import {
   Clock,
   ChevronRight,
   Scale,
-  SlidersHorizontal,
-  ChevronDown,
-  ChevronUp,
   TrendingUp,
-  Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/store/auth-context';
@@ -57,10 +53,8 @@ import { formatPrice } from '@/lib/format';
 import type {
   Product,
   CartItem,
-  AddedVia,
   AgentProductMatch,
   StructuredRecommendation,
-  AIComparisonData,
   UpsellRecommendation,
   CrossSellRecommendation,
 } from '@/types';

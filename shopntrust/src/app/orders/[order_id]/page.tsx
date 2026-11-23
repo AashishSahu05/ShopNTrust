@@ -24,6 +24,7 @@ import { formatPrice } from '@/lib/format';
 import { getProductImageUrl } from '@/lib/product-images';
 import { supabase } from '@/lib/supabase/client';
 import type { Order } from '@/types';
+import { cn } from '@/lib/utils';
 
 export default function OrderDetailPage({
   params,
@@ -38,6 +39,31 @@ export default function OrderDetailPage({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+
+  const handleCheckStatus = async () => {
+    setIsCheckingStatus(true);
+    setStatusFeedback(null);
+    try {
+      const res = await fetch('/api/payment/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderId }),
+      });
+      const data = await res.json();
+      if (data.message) {
+        setStatusFeedback(data.message);
+      }
+      if (data.order) {
+        setOrder(data.order);
+      }
+    } catch {
+      setStatusFeedback('Unable to verify payment status right now. Please try again.');
+    } finally {
+      setIsCheckingStatus(false);
+    }
+  };
 
   const fetchOrderDetail = useCallback(async () => {
     setIsLoading(true);
@@ -222,8 +248,30 @@ export default function OrderDetailPage({
               </h1>
               <p className="text-xs text-muted-foreground mt-0.5">Placed on {formattedDate}</p>
             </div>
-            <div className="self-start sm:self-auto">{statusBadge}</div>
+            <div className="self-start sm:self-auto flex items-center gap-2.5">
+              {statusBadge}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCheckStatus}
+                disabled={isCheckingStatus}
+                className="gap-1.5 text-xs font-semibold h-8 cursor-pointer"
+              >
+                <RefreshCw className={cn('size-3.5', isCheckingStatus && 'animate-spin')} />
+                <span>{isCheckingStatus ? 'Checking…' : 'Check Status'}</span>
+              </Button>
+            </div>
           </div>
+
+          {statusFeedback && (
+            <div className="mt-3 rounded-2xl bg-indigo-50 border border-indigo-200 p-3.5 text-xs text-indigo-950 flex items-start gap-2 shadow-2xs">
+              <Sparkles className="size-4 text-indigo-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <span className="font-bold text-indigo-900 block mb-0.5">Payment Status Check</span>
+                <span>{statusFeedback}</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Order Content Card */}

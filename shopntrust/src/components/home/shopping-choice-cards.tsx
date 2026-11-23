@@ -16,7 +16,6 @@ import {
   ShoppingBag,
   ArrowRight,
   Store,
-  CheckCircle2,
   MessageSquare,
   GitCompare,
   Check,

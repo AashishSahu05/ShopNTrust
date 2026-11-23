@@ -332,7 +332,10 @@ export async function saveCampaign(campaign: Partial<Campaign> & { name: string;
  * Strictly untrusted: Validates fields, parses stringified/nested JSON,
  * resolves product IDs against canonical catalog, and NEVER auto-activates.
  */
-export async function generateCampaignProposal(goal: string): Promise<ResolvedCampaignProposal> {
+export async function generateCampaignProposal(
+  goal: string,
+  merchantId?: string
+): Promise<ResolvedCampaignProposal> {
   const trimmedGoal = goal.trim();
   if (!trimmedGoal) {
     throw new Error('Please enter a campaign goal.');
@@ -354,7 +357,10 @@ export async function generateCampaignProposal(goal: string): Promise<ResolvedCa
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({ goal: trimmedGoal }),
+      body: JSON.stringify({
+        merchantId: merchantId || 'merchant_123',
+        message: trimmedGoal,
+      }),
       signal: controller.signal,
     });
 
@@ -382,12 +388,33 @@ export async function generateCampaignProposal(goal: string): Promise<ResolvedCa
   }
 
   // Handle nested / stringified JSON payloads from n8n
-  const payload = rawData as Record<string, unknown>;
-  let parsedCampaign: unknown = payload.campaign ?? payload;
+  const payload = (Array.isArray(rawData) ? rawData[0] : rawData) as Record<string, unknown>;
+
+  // Check if n8n returned a workflow execution error
+  if (payload && (payload.message === 'Error in workflow' || (typeof payload.message === 'string' && payload.message.toLowerCase().includes('error')))) {
+    throw new Error('AI Campaign Orchestrator workflow returned an error in n8n. Please check node configuration and credentials in n8n.');
+  }
+
+  let parsedCampaign: unknown = payload?.campaign ?? payload;
+
+  if (payload && typeof payload.output === 'string') {
+    const jsonMatch = (payload.output as string).match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (jsonMatch) {
+      try {
+        parsedCampaign = JSON.parse(jsonMatch[1].trim());
+      } catch {}
+    } else {
+      try {
+        parsedCampaign = JSON.parse(payload.output as string);
+      } catch {}
+    }
+  }
 
   if (typeof parsedCampaign === 'string') {
+    const jsonMatch = (parsedCampaign as string).match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    const toParse = jsonMatch ? jsonMatch[1].trim() : parsedCampaign;
     try {
-      parsedCampaign = JSON.parse(parsedCampaign);
+      parsedCampaign = JSON.parse(toParse);
     } catch {
       throw new Error('AI returned an incomplete campaign proposal. Please try again.');
     }

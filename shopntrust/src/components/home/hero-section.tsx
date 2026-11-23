@@ -33,7 +33,7 @@ import { getProductById, resolveProductIds } from '@/lib/catalog';
 import { getProductImageUrl } from '@/lib/product-images';
 
 export function HeroSection() {
-  const { activeCampaigns, isLoading } = useCampaigns();
+  const { activeCampaigns } = useCampaigns();
 
   // Active campaign from DB
   const campaign = activeCampaigns.length > 0 ? activeCampaigns[0] : null;

@@ -28,7 +28,6 @@ import { ProductCard } from '@/components/product-card';
 import { useAuth } from '@/store/auth-context';
 import { useCampaigns } from '@/store/campaign-context';
 import {
-  getAllProducts,
   getAvailableCategories,
   getAvailableBrands,
   filterAndSortProducts,

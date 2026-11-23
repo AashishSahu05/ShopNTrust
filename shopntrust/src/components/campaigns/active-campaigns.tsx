@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 // ============================================================
 // ShopNTrust — Active Campaigns Management UI Component
 // ============================================================
@@ -42,9 +43,11 @@ export function ActiveCampaigns({ refreshSignal = 0 }: ActiveCampaignsProps) {
 
   const merchantId = merchantProfile?.id;
 
-  const fetchCampaigns = useCallback(async () => {
+  const fetchCampaigns = useCallback(async (showRefreshing = false) => {
     try {
-      setIsRefreshing(true);
+      if (showRefreshing) {
+        setIsRefreshing(true);
+      }
       setError(null);
 
       const url = merchantId
@@ -67,7 +70,7 @@ export function ActiveCampaigns({ refreshSignal = 0 }: ActiveCampaignsProps) {
   }, [merchantId]);
 
   useEffect(() => {
-    void fetchCampaigns();
+    void fetchCampaigns(false);
   }, [fetchCampaigns, refreshSignal]);
 
   // Handle Pausing Campaign
