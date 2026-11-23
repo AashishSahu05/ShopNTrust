@@ -43,3 +43,6 @@ next-env.d.ts
 
 # temp notes
 *.txt
+
+.vercel
+.env*
