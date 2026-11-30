@@ -42,25 +42,27 @@ function isValidPaymentUrl(url: unknown): url is string {
  * Strongly typed response parser for n8n Payment Workflow response.
  */
 function parseWorkflowResponse(data: unknown): PaymentWorkflowResponse {
-  if (!data || typeof data !== 'object') {
+  const unwrapped = Array.isArray(data) ? data[0] : data;
+  if (!unwrapped || typeof unwrapped !== 'object') {
     return {
       success: false,
       error: 'Unable to prepare payment right now. Please try again.',
     };
   }
 
-  const record = data as Record<string, unknown>;
-  const success = record.success === true;
+  const record = unwrapped as Record<string, unknown>;
 
   // Extract order_id
   const orderId =
-    typeof record.order_id === 'string'
-      ? record.order_id
-      : typeof record.orderId === 'string'
-        ? record.orderId
-        : undefined;
+    typeof record.order_id === 'string' && record.order_id.trim()
+      ? record.order_id.trim()
+      : typeof record.orderId === 'string' && record.orderId.trim()
+        ? record.orderId.trim()
+        : typeof record.reference_id === 'string' && record.reference_id.trim()
+          ? record.reference_id.trim()
+          : undefined;
 
-  // Extract payment_link
+  // Extract payment_link (supports custom n8n wrapper or raw Razorpay Payment Link short_url)
   const paymentLink =
     typeof record.payment_link === 'string'
       ? record.payment_link
@@ -68,9 +70,16 @@ function parseWorkflowResponse(data: unknown): PaymentWorkflowResponse {
         ? record.paymentLink
         : typeof record.short_url === 'string'
           ? record.short_url
-          : undefined;
+          : typeof record.url === 'string'
+            ? record.url
+            : undefined;
 
-  if (success && !isValidPaymentUrl(paymentLink)) {
+  const hasValidUrl = isValidPaymentUrl(paymentLink);
+  const success =
+    record.success === true ||
+    (record.success !== false && hasValidUrl);
+
+  if (success && !hasValidUrl) {
     return {
       success: false,
       error: 'Unable to prepare payment right now. Please try again.',
