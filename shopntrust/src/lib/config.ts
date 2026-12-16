@@ -33,36 +33,36 @@ export const n8nConfig = {
   agentWebhookUrl:
     process.env.SHOPPING_AGENT_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_AGENT_WEBHOOK_URL ||
-    'https://shopn.app.n8n.cloud/webhook/shopntrust-shopping-agent',
+    'https://shop11.app.n8n.cloud/webhook/shopntrust-shopping-agent',
 
   /** Razorpay Payment Workflow webhook URL */
   paymentWebhookUrl:
     process.env.RAZORPAY_PAYMENT_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_PAYMENT_WEBHOOK_URL ||
-    'https://shopn.app.n8n.cloud/webhook-test/shopntrust-create-payment',
+    'https://shop11.app.n8n.cloud/webhook/shopntrust-create-payment',
 
   /** Payment Capture / Failure Webhook URL (Razorpay -> n8n) */
   paymentCaptureWebhookUrl:
     process.env.NEXT_PUBLIC_N8N_PAYMENT_CAPTURE_WEBHOOK_URL ||
-    'https://shopn.app.n8n.cloud/webhook/shopntrust-create-payment',
+    'https://shop11.app.n8n.cloud/webhook/shopntrust-create-payment',
 
   /** Payment Status Checking Agent webhook URL */
   paymentStatusCheckUrl:
     process.env.PAYMENT_STATUS_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_PAYMENT_STATUS_CHECK_URL ||
-    'https://shopn.app.n8n.cloud/webhook/shopntrust-payment-status',
+    'https://shop11.app.n8n.cloud/webhook/shopntrust-payment-status',
 
   /** Payment Status Check Webhook Test URL (ShopNTrust -> n8n test node fallback) */
   paymentStatusCheckTestUrl:
     process.env.PAYMENT_STATUS_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_PAYMENT_STATUS_CHECK_TEST_URL ||
-    'https://shopn.app.n8n.cloud/webhook/shopntrust-payment-status',
+    'https://shop11.app.n8n.cloud/webhook/shopntrust-payment-status',
 
   /** AI Campaign Orchestrator webhook URL */
   campaignOrchestratorWebhookUrl:
     process.env.CAMPAIGN_ORCHESTRATOR_WEBHOOK_URL ||
     process.env.NEXT_PUBLIC_N8N_CAMPAIGN_WEBHOOK_URL ||
-    'https://shopn.app.n8n.cloud/webhook/campaign-orchestrator',
+    'https://shop11.app.n8n.cloud/webhook/campaign-orchestrator',
 
   /** Razorpay Webhook Secret for signature verification */
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
