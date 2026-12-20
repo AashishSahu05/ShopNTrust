@@ -173,7 +173,12 @@ export async function queryDemoAgent(
   }
 
   // Case 1: Flagship phone with zoom / camera / battery (e.g. P106, P114, P101)
-  if (intent.category === 'phones' || lower.includes('phone') || lower.includes('camera') || lower.includes('zoom')) {
+  if (
+    intent.category === 'phones' ||
+    (/\b(?:phone|phones|smartphone|smartphones|mobile)\b/.test(lower) && intent.category !== 'headphones') ||
+    lower.includes('camera') ||
+    lower.includes('zoom')
+  ) {
     // Top match: P106 Samsung S24 Ultra
     const p106 = getProductById('P106');
     if (p106 && (!intent.budget || p106.price <= intent.budget)) {
@@ -336,29 +341,83 @@ export async function queryDemoAgent(
     }
   }
 
-  // Generic Fallback: Search all products by keyword if no explicit category branch was triggered
+  // Generic Category & Tokenized Keyword Fallback:
+  // Handles laptops, gaming, accessories, storage, nutrition, apparel, and any multi-word query
   if (recommendedIds.length === 0) {
-    const matchingProducts = allProducts.filter((p) => {
-      const matchName = p.name.toLowerCase().includes(lower);
-      const matchDesc = p.description.toLowerCase().includes(lower);
-      const matchBrand = p.brand.toLowerCase().includes(lower);
-      const matchBudget = !intent.budget || p.price <= intent.budget;
-      return (matchName || matchDesc || matchBrand) && matchBudget;
-    }).slice(0, 3);
+    const budgetOk = (price: number) => !intent.budget || price <= intent.budget;
 
-    for (const p of matchingProducts) {
+    // 1. Try matching by detected category first
+    let matchingProducts = intent.category
+      ? allProducts.filter((p) => {
+          const catMatch =
+            p.category === intent.category ||
+            (intent.category === 'fitness' && (p.category === 'footwear' || p.category === 'nutrition'));
+          return catMatch && budgetOk(p.price);
+        })
+      : [];
+
+    // 2. If no category match (or no category detected), perform tokenized keyword search
+    if (matchingProducts.length === 0) {
+      const stopWords = new Set([
+        'show', 'me', 'find', 'get', 'give', 'best', 'good', 'top', 'need', 'want',
+        'looking', 'for', 'with', 'under', 'below', 'within', 'less', 'than', 'above',
+        'budget', 'price', 'in', 'the', 'a', 'an', 'to', 'of', 'and', 'or', 'is', 'are',
+        'rs', 'inr', 'please', 'can', 'you', 'recommend', 'suggest', 'buy', 'some', 'any',
+      ]);
+      const tokens = lower
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 2 && !stopWords.has(t) && !/^\d+$/.test(t));
+
+      if (tokens.length > 0) {
+        const scored = allProducts
+          .filter((p) => budgetOk(p.price))
+          .map((p) => {
+            const haystack = [
+              p.name,
+              p.brand,
+              p.category,
+              p.categoryDisplay,
+              p.subCategory,
+              p.productType,
+              p.description,
+              ...(p.tags || []),
+            ]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase();
+
+            let score = 0;
+            for (const token of tokens) {
+              const singular = token.endsWith('s') && token.length > 3 ? token.slice(0, -1) : token;
+              if (haystack.includes(token) || haystack.includes(singular)) {
+                score += p.name.toLowerCase().includes(token) || p.name.toLowerCase().includes(singular) ? 3 : 1;
+              }
+            }
+            return { product: p, score };
+          })
+          .filter((entry) => entry.score > 0)
+          .sort((a, b) => b.score - a.score);
+
+        matchingProducts = scored.map((entry) => entry.product);
+      }
+    }
+
+    for (const p of matchingProducts.slice(0, 3)) {
       recommendedIds.push(p.product_id);
       matches.push({
         productId: p.product_id,
         matchLabel: 'Good Match',
         reasoning: [
-          `Matches your keyword query for "${p.name}"`,
-          `Authentic retail price: ${formatPrice(p.price)}`,
-          `Verified official catalog item under ${p.categoryDisplay || p.category}`,
+          intent.budget
+            ? `Priced at ${formatPrice(p.price)}, within your ${formatPrice(intent.budget)} budget`
+            : `Authentic retail price: ${formatPrice(p.price)}`,
+          p.description || `Verified ${p.brand} product under ${p.categoryDisplay || p.category}`,
+          p.rating ? `Rated ${p.rating.toFixed(1)}/5 by verified customers` : `Official ${p.brand} warranty included`,
         ],
         keyAttributes: [p.brand, p.categoryDisplay || p.category, formatPrice(p.price)],
       });
-      reasons[p.product_id] = `Matched based on keyword criteria and verified catalog specifications.`;
+      reasons[p.product_id] = `Matched your criteria in ${p.categoryDisplay || p.category} at ${formatPrice(p.price)}.`;
     }
   }
 
