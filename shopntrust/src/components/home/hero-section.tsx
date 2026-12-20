@@ -35,19 +35,19 @@ import { getProductImageUrl } from '@/lib/product-images';
 export function HeroSection() {
   const { activeCampaigns } = useCampaigns();
 
-  // Active campaign from DB
+  // Active campaign from Merchant Dashboard (DB) — only show campaign card when an active campaign exists
   const campaign = activeCampaigns.length > 0 ? activeCampaigns[0] : null;
 
-  // Resolved canonical products for the campaign
+  // Resolved canonical products for the active campaign
   const campaignProductIds = campaign?.productIds && campaign.productIds.length > 0
     ? campaign.productIds
-    : ['P101', 'P105', 'P106', 'P107', 'P114', 'P115'];
+    : [];
 
   const resolvedProducts = resolveProductIds(campaignProductIds);
   const previewProducts = resolvedProducts.slice(0, 3);
 
-  // Phone visual: OnePlus Nord CE6 (P101) from canonical catalog
-  const heroProduct = getProductById('P101') || resolvedProducts[0] || getProductById('P114')!;
+  // Hero visual uses the actual first product from the active campaign
+  const heroProduct = resolvedProducts[0] || getProductById('P101')!;
   const heroImageUrl = getProductImageUrl(heroProduct.product_id) || '/images/products/P101.jpg';
 
   // Live countdown timer calculation
@@ -85,7 +85,9 @@ export function HeroSection() {
   }, [campaign?.endDate]);
 
   const discountValue = campaign?.discountValue || 10;
-  const campaignName = campaign?.name || 'Mobile Phones Sales Booster';
+  const discountLabel = campaign?.discountType === 'fixed_amount' ? `₹${discountValue} OFF` : `${discountValue}% OFF`;
+  const campaignName = campaign?.name || '';
+  const hasCampaign = Boolean(campaign);
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-white via-[#FAF9FF] to-white pt-6 pb-12 sm:pt-10 sm:pb-16 border-b border-slate-200/70">
@@ -98,7 +100,10 @@ export function HeroSection() {
           {/* ============================================================ */}
           {/* LEFT COLUMN: Editorial Typography, Actions & Trust Strip     */}
           {/* ============================================================ */}
-          <div className="lg:col-span-5 flex flex-col justify-center text-left">
+          <div className={hasCampaign
+            ? 'lg:col-span-5 flex flex-col justify-center text-left'
+            : 'lg:col-span-12 flex flex-col justify-center items-center text-center max-w-3xl mx-auto py-4'
+          }>
             {/* Small Top Pill */}
             <motion.div
               initial={{ opacity: 0, y: 8 }}
@@ -216,7 +221,9 @@ export function HeroSection() {
 
           {/* ============================================================ */}
           {/* RIGHT COLUMN: 3D-STYLE FEATURED CAMPAIGN SHOWPIECE           */}
+          {/* Only shown when an active campaign is running from Merchant  */}
           {/* ============================================================ */}
+          {hasCampaign && campaign && (
           <div className="lg:col-span-7 relative flex items-center justify-center">
             <div className="relative w-full max-w-[620px]">
               {/* Handwritten script text top-right */}
@@ -264,7 +271,7 @@ export function HeroSection() {
 
                     {/* Subtitle */}
                     <p className="text-xs text-indigo-200/90 leading-relaxed mb-4 max-w-[240px]">
-                      Get <span className="font-bold text-white">{discountValue}% OFF</span> on selected flagship phones
+                      Get <span className="font-bold text-white">{discountLabel}</span> on {campaign.goal ? campaign.goal.toLowerCase() : 'selected campaign items'}
                     </p>
 
                     {/* Bullet Points with circular checkmarks */}
@@ -386,7 +393,7 @@ export function HeroSection() {
 
                 {/* Bottom CTA Button */}
                 <Link
-                  href={campaign?.id ? `/shop?campaign=${campaign.id}` : '/shop'}
+                  href={`/shop?campaign=${campaign.id}`}
                   className="mt-4 w-full h-11 sm:h-12 rounded-xl bg-gradient-to-r from-[#5B35F5] via-[#6366F1] to-[#7C3AED] hover:from-[#4b2ad6] hover:to-[#6d28d9] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#5B35F5]/40 transition-all cursor-pointer group"
                 >
                   <span>Shop the Campaign</span>
@@ -395,6 +402,7 @@ export function HeroSection() {
               </motion.div>
             </div>
           </div>
+          )}
         </div>
       </Container>
     </section>
