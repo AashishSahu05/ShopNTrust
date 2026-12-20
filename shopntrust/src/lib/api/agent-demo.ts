@@ -29,13 +29,13 @@ function extractQueryIntent(query: string): AgentExtractedIntent {
   const intent: AgentExtractedIntent = {};
   const constraints: string[] = [];
 
-  // 1. Category Detection
-  if (lower.includes('phone') || lower.includes('smartphone') || lower.includes('mobile') || lower.includes('galaxy') || lower.includes('iphone') || lower.includes('oneplus')) {
-    intent.category = 'phones';
-    constraints.push('Category: Smartphones');
-  } else if (lower.includes('headphone') || lower.includes('earbud') || lower.includes('earphone') || lower.includes('audio') || lower.includes('sound') || lower.includes('anc') || lower.includes('noise cancel')) {
+  // 1. Category Detection (Check headphones/earphones BEFORE phones since "headphone" contains "phone")
+  if (lower.includes('headphone') || lower.includes('earbud') || lower.includes('earphone') || lower.includes('audio') || lower.includes('sound') || lower.includes('anc') || lower.includes('noise cancel')) {
     intent.category = 'headphones';
     constraints.push('Category: Headphones & Audio');
+  } else if (/\b(?:phone|phones|smartphone|smartphones|mobile|mobiles|galaxy|iphone|oneplus)\b/.test(lower)) {
+    intent.category = 'phones';
+    constraints.push('Category: Smartphones');
   } else if (lower.includes('watch') || lower.includes('smartwatch') || lower.includes('wearable') || lower.includes('fitness tracker') || lower.includes('band')) {
     intent.category = 'wearables';
     constraints.push('Category: Smartwatches & Wearables');
@@ -116,9 +116,13 @@ export async function queryDemoAgent(
   const lower = trimmed.toLowerCase();
   const intent = extractQueryIntent(trimmed);
 
-  // Check for out-of-catalog items (refrigerators, furniture, vehicles)
+  // Check for out-of-catalog items using whole-word boundaries (so "cart" never matches "car")
   const outOfCatalogKeywords = ['refrigerator', 'fridge', 'washing machine', 'couch', 'sofa', 'car', 'tire', 'drone', 'television', 'tv'];
-  const isOutOfCatalog = outOfCatalogKeywords.some((k) => lower.includes(k)) && !lower.includes('phone') && !lower.includes('mobile');
+  const isOutOfCatalog =
+    outOfCatalogKeywords.some((k) => new RegExp(`\\b${k}\\b`, 'i').test(lower)) &&
+    !lower.includes('phone') &&
+    !lower.includes('mobile') &&
+    !lower.includes('cart');
 
   if (isOutOfCatalog) {
     return {

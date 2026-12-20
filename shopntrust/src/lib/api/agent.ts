@@ -51,13 +51,13 @@ function extractIntentFromQuery(query: string): AgentExtractedIntent {
   const intent: AgentExtractedIntent = {};
   const constraints: string[] = [];
 
-  // Category Detection
-  if (lower.includes('phone') || lower.includes('smartphone') || lower.includes('mobile') || lower.includes('galaxy') || lower.includes('iphone') || lower.includes('oneplus')) {
-    intent.category = 'phones';
-    constraints.push('Category: Smartphones');
-  } else if (lower.includes('headphone') || lower.includes('earbud') || lower.includes('earphone') || lower.includes('audio') || lower.includes('sound') || lower.includes('anc') || lower.includes('noise cancel')) {
+  // Category Detection (Check headphones/earphones BEFORE phones since "headphone" contains "phone")
+  if (lower.includes('headphone') || lower.includes('earbud') || lower.includes('earphone') || lower.includes('audio') || lower.includes('sound') || lower.includes('anc') || lower.includes('noise cancel')) {
     intent.category = 'headphones';
     constraints.push('Category: Headphones & Audio');
+  } else if (/\b(?:phone|phones|smartphone|smartphones|mobile|mobiles|galaxy|iphone|oneplus)\b/.test(lower)) {
+    intent.category = 'phones';
+    constraints.push('Category: Smartphones');
   } else if (lower.includes('watch') || lower.includes('smartwatch') || lower.includes('wearable') || lower.includes('fitness tracker')) {
     intent.category = 'wearables';
     constraints.push('Category: Smartwatches & Wearables');
