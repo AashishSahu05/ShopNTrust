@@ -204,7 +204,8 @@ export async function POST(req: NextRequest) {
                 n8nRawText = parsed.trim();
               }
             } else if (parsed && typeof parsed === 'object') {
-              raw = parsed as Record<string, unknown>;
+              const unwrapped = Array.isArray(parsed) ? parsed[0] : parsed;
+              raw = (unwrapped && typeof unwrapped === 'object' ? unwrapped : {}) as Record<string, unknown>;
 
             // Extract natural message text while checking if output is a JSON string
             if (typeof raw.output === 'string') {
