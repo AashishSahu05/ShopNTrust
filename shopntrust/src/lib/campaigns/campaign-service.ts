@@ -80,7 +80,9 @@ export async function getActiveCampaigns(merchantId?: string): Promise<Campaign[
   const now = Date.now();
   return allCampaigns.filter((c) => {
     if (c.status !== 'ACTIVE') return false;
-    if (merchantId && c.merchantId && c.merchantId !== merchantId) return false;
+    // Exclude orphaned/unowned seed rows (merchantId is required for real merchant campaigns)
+    if (!c.merchantId) return false;
+    if (merchantId && c.merchantId !== merchantId) return false;
     if (c.startDate && new Date(c.startDate).getTime() > now) return false;
     if (c.endDate && new Date(c.endDate).getTime() < now) return false;
     return true;
